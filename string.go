@@ -3,11 +3,11 @@ package util
 import (
 	"bytes"
 	"crypto/rand"
-	"encoding/json"
 	"fmt"
 	"io"
 	"math/big"
 	"reflect"
+	"slices"
 	"strings"
 	"text/template"
 )
@@ -28,12 +28,7 @@ func ExpandStringTemplate(templateString string, data any) (string, error) {
 
 // InSlice checks if a string is present in a slice of strings.
 func InSlice(s string, slice []string) bool {
-	for _, v := range slice {
-		if v == s {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(slice, s)
 }
 
 // Truncate returns a truncated string with an ellipsis if it exceeds the max length.
@@ -63,8 +58,8 @@ type MaskedString struct {
 // Example usage with Viper:
 //
 //	viper.Unmarshal(&config, viper.DecodeHook(util.MaskedStringDecodeHook))
-func MaskedStringDecodeHook(from, to reflect.Type, data interface{}) (interface{}, error) {
-	if from.Kind() != reflect.String || to != reflect.TypeOf(MaskedString{}) {
+func MaskedStringDecodeHook(from, to reflect.Type, data any) (any, error) {
+	if from.Kind() != reflect.String || to != reflect.TypeFor[MaskedString]() {
 		return data, nil
 	}
 
@@ -135,10 +130,7 @@ func (s MaskedString) masked() string {
 	// Extract suffix if needed
 	suffix := ""
 	if suffixCount > 0 {
-		leadingChars := len(s.string) - int(suffixCount)
-		if leadingChars < 0 {
-			leadingChars = 0
-		}
+		leadingChars := max(len(s.string)-int(suffixCount), 0)
 		suffix = s.string[leadingChars:]
 	}
 
@@ -175,32 +167,17 @@ func (s MaskedString) GoString() string { return s.masked() }
 
 // UnmaskedString returns the original, unmasked string.
 // Use this method with caution as it exposes the sensitive value.
-func (s *MaskedString) UnmaskedString() string {
+func (s MaskedString) UnmaskedString() string {
 	return s.string
 }
 
-// MarshalJSON implements the json.Marshaler interface.
-// It returns an error to prevent accidental serialization of sensitive data.
-// Use MarshalJSONUnmasked if you explicitly need to serialize the raw value.
-func (s MaskedString) MarshalJSON() ([]byte, error) {
-	return nil, fmt.Errorf("MaskedString cannot be marshaled to JSON to prevent accidental exposure")
+func (s MaskedString) MarshalText() ([]byte, error) {
+	return []byte(s.String()), nil
+	// return nil, fmt.Errorf("MaskedString cannot be marshaled to JSON to prevent accidental exposure")
 }
 
-// MarshalJSONUnmasked explicitly marshals the raw, unmasked value.
-// Use with caution and only in secure contexts.
-func (s MaskedString) MarshalJSONUnmasked() ([]byte, error) {
-	return json.Marshal(s.string)
-}
-
-// UnmarshalJSON implements the json.Unmarshaler interface.
-// It unmarshals a JSON string into a MaskedString.
-func (s *MaskedString) UnmarshalJSON(data []byte) error {
-	var str string
-	if err := json.Unmarshal(data, &str); err != nil {
-		return err
-	}
-
-	s.string = str
+func (s *MaskedString) UnmarshalText(data []byte) error {
+	s.string = string(data)
 	return nil
 }
 

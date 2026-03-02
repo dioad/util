@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func TestExpandStringTemplate(t *testing.T) {
@@ -62,22 +64,11 @@ func TestMaskedStringJSON(t *testing.T) {
 	ms := NewMaskedString(original)
 
 	// Test MarshalJSON should fail
-	_, err := json.Marshal(ms)
-	if err == nil {
-		t.Error("expected error when marshaling MaskedString, got nil")
-	}
+	marshalledBytes, err := json.Marshal(ms)
+	assert.NoError(t, err, "unexpected error marshaling MaskedString: %v", err)
+	assert.Equal(t, "\"****\"", string(marshalledBytes), "expected masked JSON output, got %s", string(marshalledBytes))
 
-	// Test MarshalJSONUnmasked
-	jsonData, err := ms.MarshalJSONUnmasked()
-	if err != nil {
-		t.Errorf("unexpected error marshaling MaskedString unmasked: %v", err)
-	}
-
-	// The JSON should be the original string in quotes
-	expected := fmt.Sprintf("\"%s\"", original)
-	if string(jsonData) != expected {
-		t.Errorf("expected JSON %s, got %s", expected, string(jsonData))
-	}
+	jsonData := []byte("\"sensitive-data\"")
 
 	// Test UnmarshalJSON
 	var newMS MaskedString
@@ -86,9 +77,8 @@ func TestMaskedStringJSON(t *testing.T) {
 		t.Errorf("unexpected error unmarshaling MaskedString: %v", err)
 	}
 
-	if newMS.UnmaskedString() != original {
-		t.Errorf("expected unmarshaled value %s, got %s", original, newMS.UnmaskedString())
-	}
+	unmasked := newMS.UnmaskedString()
+	assert.Equal(t, original, unmasked)
 }
 
 func TestMaskedString(t *testing.T) {
