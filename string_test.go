@@ -62,15 +62,17 @@ func TestMaskedStringJSON(t *testing.T) {
 	// Test JSON marshaling and unmarshaling
 	original := "sensitive-data"
 	ms := NewMaskedString(original)
+	// NewMaskedString picks a random mask length, so fix it for a predictable result.
+	ms.Config.ObfuscatedLength = 4
 
-	// Test MarshalJSON should fail
+	// Marshaling writes the masked value, never the original
 	marshalledBytes, err := json.Marshal(ms)
 	assert.NoError(t, err, "unexpected error marshaling MaskedString: %v", err)
 	assert.Equal(t, "\"****\"", string(marshalledBytes), "expected masked JSON output, got %s", string(marshalledBytes))
 
 	jsonData := []byte("\"sensitive-data\"")
 
-	// Test UnmarshalJSON
+	// Unmarshaling keeps the original value
 	var newMS MaskedString
 	err = json.Unmarshal(jsonData, &newMS)
 	if err != nil {
