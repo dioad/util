@@ -6,7 +6,8 @@ A collection of Go utility functions for common tasks.
 
 - **Environment**: Helper functions for looking up environment variables with default values and type conversion (bool,
   int, URL, float64, duration).
-- **File**: Secure file operations, path expansion, and structured data loading/saving (JSON, YAML).
+- **File**: Secure file operations, atomic file writes, path expansion, and structured data loading/saving (JSON,
+  YAML).
 - **String**: String template expansion, sensitive string masking, and utilities like truncation and slice checking.
 - **Wait**: Flexible waiting mechanisms for conditions, files, and function returns.
 
@@ -46,6 +47,30 @@ type Config struct {
     Name string `json:"name"`
 }
 config, err := util.LoadStructFromFile[Config]("config.json")
+
+// Save it again; a failed save leaves the existing file as it was
+err = util.SaveStructToFile(config, "config.json")
+```
+
+### Atomic Writes
+
+These write to a temporary file beside the target and rename it into place, so a failed write never leaves a truncated
+file. Unlike the helpers above, they use paths as given and do not create directories.
+
+```go
+// Replace a file's contents
+err := util.WriteFileAtomic("token", token, 0600)
+
+// Stream from an encoder
+err = util.WriteFileAtomicFunc("report.json", 0644, func(w io.Writer) error {
+    return json.NewEncoder(w).Encode(report)
+})
+
+// Write several files, replacing none unless all were written
+err = util.WriteFilesAtomic(0644,
+    util.AtomicFile{Path: "manifest.json", Data: manifest},
+    util.AtomicFile{Path: "manifest.json.sig", Data: signature},
+)
 ```
 
 ### String Masking
