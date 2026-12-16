@@ -50,6 +50,8 @@ func Truncate(s string, max uint) string {
 type MaskedString struct {
 	string
 	Config MaskedConfig
+	// reveal makes MarshalText return the real value; see Unmasked.
+	reveal bool
 }
 
 // MaskedStringDecodeHook is a Viper decode hook that converts a string to a MaskedString.
@@ -178,9 +180,14 @@ func (s MaskedString) UnmaskedString() string {
 	return s.string
 }
 
+// MarshalText returns the masked value, so that marshaling a struct, to log it
+// for instance, does not expose the secret. Use Unmasked to marshal the real
+// value; reading a masked one back does not recover it.
 func (s MaskedString) MarshalText() ([]byte, error) {
+	if s.reveal {
+		return []byte(s.string), nil
+	}
 	return []byte(s.String()), nil
-	// return nil, fmt.Errorf("MaskedString cannot be marshaled to JSON to prevent accidental exposure")
 }
 
 // UnmarshalText stores data as the unmasked value. A non-empty value with no

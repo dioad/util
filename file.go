@@ -377,6 +377,11 @@ func LoadStructFromFile[T any](filePath string) (*T, error) {
 // leaves any existing file as it was. An existing file keeps its permissions,
 // a new one is created with 0600, and a symbolic link is followed.
 //
+// MaskedString values are written unmasked, as by Unmasked, so that the file can
+// be loaded again. The file then holds secrets in plain text, so any group and
+// other permissions are removed from an existing one. Where possible, prefer to
+// keep secrets elsewhere and have the file name where to find them.
+//
 // Parameters:
 //   - v: Pointer to the struct to save
 //   - filePath: Path to the file to save to
@@ -431,8 +436,13 @@ func SaveStructToFile[T any](v *T, filePath string) error {
 		return fmt.Errorf("failed to inspect %s: %w", filePath, err)
 	}
 
+	data, secret := unmask(v)
+	if secret {
+		perm &= 0600
+	}
+
 	err = WriteFileAtomicFunc(target, perm, func(w io.Writer) error {
-		return saveStructToWriterWithEncoder[T](v, w, encFunc)
+		return saveStructToWriterWithEncoder[T](data, w, encFunc)
 	})
 	if err != nil {
 		return fmt.Errorf("failed to save data to %s: %w", filePath, err)
