@@ -83,6 +83,15 @@ func TestMaskedStringJSON(t *testing.T) {
 	assert.Equal(t, original, unmasked)
 }
 
+func TestNewMaskedStringIsNeverEmpty(t *testing.T) {
+	// The length is random, so try each input enough times to cover its range.
+	for _, str := range []string{"", "a", "ab", "sensitive-data"} {
+		for range 500 {
+			assert.NotEmpty(t, NewMaskedString(str).String(), "masked %q", str)
+		}
+	}
+}
+
 func TestMaskedString(t *testing.T) {
 	tests := []struct {
 		name     string

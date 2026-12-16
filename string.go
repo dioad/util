@@ -181,6 +181,8 @@ func (s *MaskedString) UnmarshalText(data []byte) error {
 	return nil
 }
 
+// maskedStringLength returns a random mask length for s, which is at least 1 so
+// that a masked value never looks like an empty one.
 func maskedStringLength(s string) uint {
 	baseLength := int(1.5 * float32(len(s)))
 	if baseLength == 0 {
@@ -191,9 +193,9 @@ func maskedStringLength(s string) uint {
 	n, err := rand.Int(rand.Reader, big.NewInt(int64(baseLength)))
 	if err != nil {
 		// Fallback to a simple calculation if random generation fails
-		return uint(baseLength / 2)
+		return uint(max(baseLength/2, 1))
 	}
-	return uint(n.Int64())
+	return uint(n.Int64()) + 1
 }
 
 // NewMaskedString creates a new MaskedString with default configuration.
