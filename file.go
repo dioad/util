@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -372,6 +373,10 @@ func LoadStructFromFile[T any](filePath string) (*T, error) {
 // The file format is determined by the file extension (.json, .yaml, or .yml).
 // If the directory doesn't exist, it will be created.
 //
+// The file is replaced atomically (see WriteFileAtomicFunc), so a failed save
+// leaves any existing file as it was. An existing file keeps its permissions,
+// a new one is created with 0600, and a symbolic link is followed.
+//
 // Parameters:
 //   - v: Pointer to the struct to save
 //   - filePath: Path to the file to save to
@@ -407,27 +412,69 @@ func SaveStructToFile[T any](v *T, filePath string) error {
 		return fmt.Errorf("failed to create directory path: %w", err)
 	}
 
-	// Open file with appropriate permissions
-	structFile, err := CleanOpenFile(filePath, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0600)
+	target, err := expandAndValidatePath(filePath)
 	if err != nil {
-		return fmt.Errorf("failed to open file for writing: %w", err)
-	}
-	defer func() {
-		// We already handle the close error in the non-deferred code path
-		// This is just to ensure the file is closed in case of early returns
-		_ = structFile.Close()
-	}()
-
-	// Encode and write the struct to the file
-	err = saveStructToWriterWithEncoder[T](v, structFile, encFunc)
-	if err != nil {
-		return fmt.Errorf("failed to encode data to %s: %w", filePath, err)
+		return err
 	}
 
-	// Explicitly close the file to catch any close errors
-	if closeErr := structFile.Close(); closeErr != nil {
-		return fmt.Errorf("error closing file after successful write: %w", closeErr)
+	target, err = resolveSymlinks(target)
+	if err != nil {
+		return fmt.Errorf("failed to resolve %s: %w", filePath, err)
+	}
+
+	perm := os.FileMode(0600)
+	info, err := os.Stat(target)
+	switch {
+	case err == nil:
+		perm = info.Mode().Perm()
+	case !errors.Is(err, fs.ErrNotExist):
+		return fmt.Errorf("failed to inspect %s: %w", filePath, err)
+	}
+
+	err = WriteFileAtomicFunc(target, perm, func(w io.Writer) error {
+		return saveStructToWriterWithEncoder[T](v, w, encFunc)
+	})
+	if err != nil {
+		return fmt.Errorf("failed to save data to %s: %w", filePath, err)
 	}
 
 	return nil
+}
+
+// maxSymlinks bounds the length of a chain of symbolic links.
+const maxSymlinks = 40
+
+// resolveSymlinks follows any symbolic links at path, including ones whose
+// target does not exist yet, so that the file linked to is replaced rather than
+// the link.
+func resolveSymlinks(path string) (string, error) {
+	for range maxSymlinks {
+		info, err := os.Lstat(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			return path, nil
+		}
+		if err != nil {
+			return "", err
+		}
+		if info.Mode()&fs.ModeSymlink == 0 {
+			return path, nil
+		}
+
+		link, err := os.Readlink(path)
+		if err != nil {
+			return "", err
+		}
+		if !filepath.IsAbs(link) {
+			// A relative link is relative to the real location of its
+			// directory, which may itself have been reached through a link.
+			dir, err := filepath.EvalSymlinks(filepath.Dir(path))
+			if err != nil {
+				return "", err
+			}
+			link = filepath.Join(dir, link)
+		}
+		path = link
+	}
+
+	return "", fmt.Errorf("too many levels of symbolic links: %s", path)
 }

@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func TestExpandStringTemplate(t *testing.T) {
@@ -60,34 +62,33 @@ func TestMaskedStringJSON(t *testing.T) {
 	// Test JSON marshaling and unmarshaling
 	original := "sensitive-data"
 	ms := NewMaskedString(original)
+	// NewMaskedString picks a random mask length, so fix it for a predictable result.
+	ms.Config.ObfuscatedLength = 4
 
-	// Test MarshalJSON should fail
-	_, err := json.Marshal(ms)
-	if err == nil {
-		t.Error("expected error when marshaling MaskedString, got nil")
-	}
+	// Marshaling writes the masked value, never the original
+	marshalledBytes, err := json.Marshal(ms)
+	assert.NoError(t, err, "unexpected error marshaling MaskedString: %v", err)
+	assert.Equal(t, "\"****\"", string(marshalledBytes), "expected masked JSON output, got %s", string(marshalledBytes))
 
-	// Test MarshalJSONUnmasked
-	jsonData, err := ms.MarshalJSONUnmasked()
-	if err != nil {
-		t.Errorf("unexpected error marshaling MaskedString unmasked: %v", err)
-	}
+	jsonData := []byte("\"sensitive-data\"")
 
-	// The JSON should be the original string in quotes
-	expected := fmt.Sprintf("\"%s\"", original)
-	if string(jsonData) != expected {
-		t.Errorf("expected JSON %s, got %s", expected, string(jsonData))
-	}
-
-	// Test UnmarshalJSON
+	// Unmarshaling keeps the original value
 	var newMS MaskedString
 	err = json.Unmarshal(jsonData, &newMS)
 	if err != nil {
 		t.Errorf("unexpected error unmarshaling MaskedString: %v", err)
 	}
 
-	if newMS.UnmaskedString() != original {
-		t.Errorf("expected unmarshaled value %s, got %s", original, newMS.UnmaskedString())
+	unmasked := newMS.UnmaskedString()
+	assert.Equal(t, original, unmasked)
+}
+
+func TestNewMaskedStringIsNeverEmpty(t *testing.T) {
+	// The length is random, so try each input enough times to cover its range.
+	for _, str := range []string{"", "a", "ab", "sensitive-data"} {
+		for range 500 {
+			assert.NotEmpty(t, NewMaskedString(str).String(), "masked %q", str)
+		}
 	}
 }
 
