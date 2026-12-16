@@ -103,6 +103,13 @@ func (s MaskedString) masked() string {
 		suffixCount = 0
 	}
 
+	// The counts may each fit within the effective length while their sum does
+	// not, in which case mask everything.
+	if prefixCount+suffixCount > effectiveLength {
+		prefixCount = 0
+		suffixCount = 0
+	}
+
 	// Check if we need to mask the entire string
 	totalUnmasked := prefixCount + suffixCount
 	charsToMask := effectiveLength - totalUnmasked
@@ -176,8 +183,13 @@ func (s MaskedString) MarshalText() ([]byte, error) {
 	// return nil, fmt.Errorf("MaskedString cannot be marshaled to JSON to prevent accidental exposure")
 }
 
+// UnmarshalText stores data as the unmasked value. A non-empty value with no
+// Config of its own has its length obfuscated, as with NewMaskedString.
 func (s *MaskedString) UnmarshalText(data []byte) error {
 	s.string = string(data)
+	if s.string != "" && s.Config == (MaskedConfig{}) {
+		s.Config = defaultMaskedConfig(s.string)
+	}
 	return nil
 }
 
@@ -196,6 +208,14 @@ func maskedStringLength(s string) uint {
 		return uint(max(baseLength/2, 1))
 	}
 	return uint(n.Int64()) + 1
+}
+
+// defaultMaskedConfig masks all of s, at a random length.
+func defaultMaskedConfig(s string) MaskedConfig {
+	return MaskedConfig{
+		ObfuscateLength:  true,
+		ObfuscatedLength: maskedStringLength(s),
+	}
 }
 
 // NewMaskedString creates a new MaskedString with default configuration.
@@ -221,10 +241,7 @@ func maskedStringLength(s string) uint {
 func NewMaskedString(s string) *MaskedString {
 	m := &MaskedString{
 		string: s,
-		Config: MaskedConfig{
-			ObfuscateLength:  true,
-			ObfuscatedLength: maskedStringLength(s),
-		},
+		Config: defaultMaskedConfig(s),
 	}
 
 	return m
