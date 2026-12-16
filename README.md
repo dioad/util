@@ -83,6 +83,16 @@ apiKey := util.NewMaskedString("secret-api-key")
 fmt.Println(apiKey) // Prints masked version
 ```
 
+Masked strings also marshal masked, so logging a struct as JSON does not expose them. `SaveStructToFile` writes their
+real values, and removes group and other permissions from the file when it does. To use your own encoder, pass it an
+unmasked copy:
+
+```go
+data, err := json.Marshal(util.Unmasked(config))
+```
+
+Where possible, keep secrets out of configuration files and have the file name where to find them instead.
+
 ### Waiting
 
 ```go

@@ -50,6 +50,8 @@ func Truncate(s string, max uint) string {
 type MaskedString struct {
 	string
 	Config MaskedConfig
+	// reveal makes MarshalText return the real value; see Unmasked.
+	reveal bool
 }
 
 // MaskedStringDecodeHook is a Viper decode hook that converts a string to a MaskedString.
@@ -100,6 +102,13 @@ func (s MaskedString) masked() string {
 
 	suffixCount := s.Config.SuffixCount
 	if suffixCount > effectiveLength {
+		suffixCount = 0
+	}
+
+	// The counts may each fit within the effective length while their sum does
+	// not, in which case mask everything.
+	if prefixCount+suffixCount > effectiveLength {
+		prefixCount = 0
 		suffixCount = 0
 	}
 
@@ -171,13 +180,23 @@ func (s MaskedString) UnmaskedString() string {
 	return s.string
 }
 
+// MarshalText returns the masked value, so that marshaling a struct, to log it
+// for instance, does not expose the secret. Use Unmasked to marshal the real
+// value; reading a masked one back does not recover it.
 func (s MaskedString) MarshalText() ([]byte, error) {
+	if s.reveal {
+		return []byte(s.string), nil
+	}
 	return []byte(s.String()), nil
-	// return nil, fmt.Errorf("MaskedString cannot be marshaled to JSON to prevent accidental exposure")
 }
 
+// UnmarshalText stores data as the unmasked value. A non-empty value with no
+// Config of its own has its length obfuscated, as with NewMaskedString.
 func (s *MaskedString) UnmarshalText(data []byte) error {
 	s.string = string(data)
+	if s.string != "" && s.Config == (MaskedConfig{}) {
+		s.Config = defaultMaskedConfig(s.string)
+	}
 	return nil
 }
 
@@ -196,6 +215,14 @@ func maskedStringLength(s string) uint {
 		return uint(max(baseLength/2, 1))
 	}
 	return uint(n.Int64()) + 1
+}
+
+// defaultMaskedConfig masks all of s, at a random length.
+func defaultMaskedConfig(s string) MaskedConfig {
+	return MaskedConfig{
+		ObfuscateLength:  true,
+		ObfuscatedLength: maskedStringLength(s),
+	}
 }
 
 // NewMaskedString creates a new MaskedString with default configuration.
@@ -221,10 +248,7 @@ func maskedStringLength(s string) uint {
 func NewMaskedString(s string) *MaskedString {
 	m := &MaskedString{
 		string: s,
-		Config: MaskedConfig{
-			ObfuscateLength:  true,
-			ObfuscatedLength: maskedStringLength(s),
-		},
+		Config: defaultMaskedConfig(s),
 	}
 
 	return m

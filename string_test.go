@@ -92,6 +92,36 @@ func TestNewMaskedStringIsNeverEmpty(t *testing.T) {
 	}
 }
 
+func TestMaskedStringShownCharactersExceedObfuscatedLength(t *testing.T) {
+	m := NewMaskedString("abcdefghij")
+	m.Config = MaskedConfig{PrefixCount: 3, SuffixCount: 3, ObfuscateLength: true, ObfuscatedLength: 4}
+	assert.Equal(t, "****", m.String())
+
+	m.Config.MinMask = 2
+	assert.Equal(t, "****", m.String())
+}
+
+func TestMaskedStringUnmarshalTextConfig(t *testing.T) {
+	t.Run("obfuscates the length", func(t *testing.T) {
+		var m MaskedString
+		assert.NoError(t, m.UnmarshalText([]byte("hunter2")))
+		assert.True(t, m.Config.ObfuscateLength)
+		assert.NotZero(t, m.Config.ObfuscatedLength)
+	})
+
+	t.Run("keeps an existing config", func(t *testing.T) {
+		m := MaskedString{Config: MaskedConfig{PrefixCount: 1}}
+		assert.NoError(t, m.UnmarshalText([]byte("hunter2")))
+		assert.Equal(t, "h******", m.String())
+	})
+
+	t.Run("empty stays empty", func(t *testing.T) {
+		var m MaskedString
+		assert.NoError(t, m.UnmarshalText(nil))
+		assert.Empty(t, m.String())
+	})
+}
+
 func TestMaskedString(t *testing.T) {
 	tests := []struct {
 		name     string
