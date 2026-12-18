@@ -9,12 +9,7 @@ import (
 
 func TestExpandPath(t *testing.T) {
 	t.Run("expand home directory", func(t *testing.T) {
-		savedVal := os.Getenv("HOME")
-		defer func() {
-			os.Setenv("HOME", savedVal)
-		}()
-
-		os.Setenv("HOME", "/home/test")
+		t.Setenv("HOME", "/home/test")
 		path, err := ExpandPath("~")
 		if err != nil {
 			t.Errorf("unexpected error: %s", err)
@@ -28,12 +23,7 @@ func TestExpandPath(t *testing.T) {
 	})
 
 	t.Run("expand environment variables", func(t *testing.T) {
-		savedVal := os.Getenv("TEST_DIR")
-		defer func() {
-			os.Setenv("TEST_DIR", savedVal)
-		}()
-
-		os.Setenv("TEST_DIR", "/test/dir")
+		t.Setenv("TEST_DIR", "/test/dir")
 		path, err := ExpandPath("$TEST_DIR/file.txt")
 		if err != nil {
 			t.Errorf("unexpected error: %s", err)
@@ -73,15 +63,15 @@ func TestCleanOpen(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer os.Remove(tmpfile.Name())
-		tmpfile.Close()
+		defer func() { _ = os.Remove(tmpfile.Name()) }()
+		_ = tmpfile.Close()
 
 		// Test CleanOpen
 		file, err := CleanOpen(tmpfile.Name())
 		if err != nil {
 			t.Errorf("unexpected error: %s", err)
 		}
-		defer file.Close()
+		defer func() { _ = file.Close() }()
 	})
 
 	t.Run("error on non-existent file", func(t *testing.T) {
@@ -100,7 +90,7 @@ func TestCleanOpen(t *testing.T) {
 				t.Errorf("expected ErrEmptyPath, got: %v", err)
 			}
 		} else {
-			file.Close()
+			_ = file.Close()
 		}
 	})
 }
@@ -112,7 +102,7 @@ func TestCleanOpenFile(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer os.RemoveAll(tmpdir)
+		defer func() { _ = os.RemoveAll(tmpdir) }()
 
 		// Test CleanOpenFile
 		filePath := filepath.Join(tmpdir, "newfile.txt")
@@ -120,7 +110,7 @@ func TestCleanOpenFile(t *testing.T) {
 		if err != nil {
 			t.Errorf("unexpected error: %s", err)
 		}
-		defer file.Close()
+		defer func() { _ = file.Close() }()
 
 		// Verify the file was created
 		if _, err := os.Stat(filePath); err != nil {
@@ -143,7 +133,7 @@ func TestCreateDirPath(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer os.RemoveAll(tmpdir)
+		defer func() { _ = os.RemoveAll(tmpdir) }()
 
 		// Test CreateDirPath
 		newDir := filepath.Join(tmpdir, "newdir")
@@ -164,7 +154,7 @@ func TestCreateDirPath(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer os.RemoveAll(tmpdir)
+		defer func() { _ = os.RemoveAll(tmpdir) }()
 
 		// Test CreateDirPath with empty path
 		newDir := filepath.Join(tmpdir, "defaultdir")
@@ -207,8 +197,8 @@ func TestFilesExist(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer os.Remove(tmpfile.Name())
-		tmpfile.Close()
+		defer func() { _ = os.Remove(tmpfile.Name()) }()
+		_ = tmpfile.Close()
 
 		if !FilesExist(tmpfile.Name()) {
 			t.Errorf("expected true for existing file: %s", tmpfile.Name())
@@ -227,15 +217,15 @@ func TestFilesExist(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer os.Remove(tmpfile1.Name())
-		tmpfile1.Close()
+		defer func() { _ = os.Remove(tmpfile1.Name()) }()
+		_ = tmpfile1.Close()
 
 		tmpfile2, err := os.CreateTemp("", "test2")
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer os.Remove(tmpfile2.Name())
-		tmpfile2.Close()
+		defer func() { _ = os.Remove(tmpfile2.Name()) }()
+		_ = tmpfile2.Close()
 
 		// Both files exist
 		if !FilesExist(tmpfile1.Name(), tmpfile2.Name()) {
@@ -310,7 +300,7 @@ func TestLoadSaveStructToFile(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer os.RemoveAll(tmpdir)
+			defer func() { _ = os.RemoveAll(tmpdir) }()
 
 			// Create a test config
 			config := &TestConfig{
@@ -380,7 +370,7 @@ func TestLoadSaveStructToFile(t *testing.T) {
 // Examples in Go standard format
 func ExampleExpandPath() {
 	// This example shows how to expand a path with environment variables
-	os.Setenv("CONFIG_DIR", "/etc/app")
+	_ = os.Setenv("CONFIG_DIR", "/etc/app")
 	path, err := ExpandPath("${CONFIG_DIR}/config.json")
 	if err != nil {
 		// Handle error
@@ -399,7 +389,7 @@ func ExampleCleanOpen() {
 		// Handle error
 		return
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	// Now you can use the file
 }
 

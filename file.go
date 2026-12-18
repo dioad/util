@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -57,7 +58,7 @@ func CleanOpen(path string) (*os.File, error) {
 		return nil, err
 	}
 
-	file, err := os.Open(expandedPath) // path is already cleaned by ExpandPath
+	file, err := os.Open(expandedPath) // #nosec G304 -- opening caller-supplied paths is the purpose; path is cleaned by ExpandPath
 	if err != nil {
 		return nil, fmt.Errorf("failed to open file %s: %w", path, err)
 	}
@@ -194,7 +195,9 @@ func WaitForFiles(ctx context.Context, interval, max uint, files ...string) erro
 		return fmt.Errorf("no files specified")
 	}
 
-	i := time.Duration(interval) * time.Second
+	// Clamp so the conversion to a Duration cannot overflow.
+	const maxInterval = uint(math.MaxInt64 / int64(time.Second))
+	i := time.Duration(min(interval, maxInterval)) * time.Second
 	return WaitFor(ctx, i, max, func() bool {
 		return FilesExist(files...)
 	})

@@ -257,7 +257,7 @@ func TestWaitForFiles(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer os.Remove(tmpfile.Name())
+		defer func() { _ = os.Remove(tmpfile.Name()) }()
 
 		ctx := context.Background()
 		err = WaitForFiles(ctx, 1, 2, tmpfile.Name())
@@ -285,7 +285,7 @@ func TestWaitForFile(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer os.Remove(tmpfile.Name())
+		defer func() { _ = os.Remove(tmpfile.Name()) }()
 
 		ctx := context.Background()
 		err = WaitForFile(ctx, 10*time.Millisecond, 2, tmpfile.Name())
@@ -310,7 +310,7 @@ func TestWaitForFile(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer os.RemoveAll(tmpdir)
+		defer func() { _ = os.RemoveAll(tmpdir) }()
 
 		// Path to a file that doesn't exist yet
 		filePath := filepath.Join(tmpdir, "newfile.txt")
@@ -328,7 +328,7 @@ func TestWaitForFile(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		file.Close()
+		_ = file.Close()
 
 		// Check that the wait function returns without error
 		select {

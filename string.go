@@ -121,7 +121,6 @@ func (s MaskedString) masked() string {
 		prefixCount = 0
 		suffixCount = 0
 		totalUnmasked = 0
-		charsToMask = effectiveLength
 	}
 
 	// If we're trying to show more characters than exist, mask everything
@@ -168,7 +167,7 @@ func (s MaskedString) String() string {
 
 // Format ensures all fmt verbs use masked output.
 func (s MaskedString) Format(f fmt.State, c rune) {
-	io.WriteString(f, s.masked())
+	_, _ = io.WriteString(f, s.masked())
 }
 
 // GoString masks output for %#v formatting too.
@@ -214,7 +213,7 @@ func maskedStringLength(s string) uint {
 		// Fallback to a simple calculation if random generation fails
 		return uint(max(baseLength/2, 1))
 	}
-	return uint(n.Int64()) + 1
+	return uint(n.Uint64()) + 1
 }
 
 // defaultMaskedConfig masks all of s, at a random length.

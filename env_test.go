@@ -9,15 +9,14 @@ import (
 
 func TestLookupEnvWithDefault(t *testing.T) {
 	t.Run("existing variable", func(t *testing.T) {
-		os.Setenv("TEST_KEY", "value")
-		defer os.Unsetenv("TEST_KEY")
+		t.Setenv("TEST_KEY", "value")
 		if value := LookupEnvWithDefault("TEST_KEY", "defaultValue"); value != "value" {
 			t.Fatalf("expected value, got %v", value)
 		}
 	})
 
 	t.Run("non-existing variable", func(t *testing.T) {
-		os.Unsetenv("TEST_KEY")
+		_ = os.Unsetenv("TEST_KEY")
 		if value := LookupEnvWithDefault("TEST_KEY", "defaultValue"); value != "defaultValue" {
 			t.Fatalf("expected defaultValue, got %v", value)
 		}
@@ -75,10 +74,9 @@ func TestLookupEnvBool(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if tt.set {
-				os.Setenv(tt.key, tt.value)
-				defer os.Unsetenv(tt.key)
+				t.Setenv(tt.key, tt.value)
 			} else {
-				os.Unsetenv(tt.key)
+				_ = os.Unsetenv(tt.key)
 			}
 
 			value, err := LookupEnvBool(tt.key)
@@ -136,10 +134,9 @@ func TestLookupEnvURL(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if tt.set {
-				os.Setenv(tt.key, tt.value)
-				defer os.Unsetenv(tt.key)
+				t.Setenv(tt.key, tt.value)
 			} else {
-				os.Unsetenv(tt.key)
+				_ = os.Unsetenv(tt.key)
 			}
 
 			value, err := LookupEnvURL(tt.key)
@@ -196,10 +193,9 @@ func TestLookupEnvInt(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if tt.set {
-				os.Setenv(tt.key, tt.value)
-				defer os.Unsetenv(tt.key)
+				t.Setenv(tt.key, tt.value)
 			} else {
-				os.Unsetenv(tt.key)
+				_ = os.Unsetenv(tt.key)
 			}
 
 			value, err := LookupEnvInt(tt.key)
@@ -248,10 +244,9 @@ func TestLookupEnvFloat64(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if tt.set {
-				os.Setenv(tt.key, tt.value)
-				defer os.Unsetenv(tt.key)
+				t.Setenv(tt.key, tt.value)
 			} else {
-				os.Unsetenv(tt.key)
+				_ = os.Unsetenv(tt.key)
 			}
 
 			value, err := LookupEnvFloat64(tt.key)
@@ -300,10 +295,9 @@ func TestLookupEnvDuration(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if tt.set {
-				os.Setenv(tt.key, tt.value)
-				defer os.Unsetenv(tt.key)
+				t.Setenv(tt.key, tt.value)
 			} else {
-				os.Unsetenv(tt.key)
+				_ = os.Unsetenv(tt.key)
 			}
 
 			value, err := LookupEnvDuration(tt.key)
